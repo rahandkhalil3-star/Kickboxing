@@ -1,0 +1,32 @@
+name: Build IPA
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: |
+          npm init -y
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6
+          mkdir -p www
+          echo '<html></html>' > www/index.html
+          echo '{"appId":"us.ci.kickbox.app","appName":"Kickbox","webDir":"www","server":{"url":"https://kickbox.us.ci"}}' > capacitor.config.json
+          npx cap add ios
+          npx cap sync ios
+      - name: Build
+        run: |
+          cd ios/App
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package
+        run: |
+          mkdir Payload
+          cp -R ios/App/build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -r Kickbox.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kickbox-ipa
+          path: Kickbox.ipa
